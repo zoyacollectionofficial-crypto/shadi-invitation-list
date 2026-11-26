@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shadi Invitation List</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin:0; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background:#f6f7f9; color:#14213d; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 14px 12px 40px; }
+  .head { display:flex; align-items:baseline; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+  .title { font-size: 20px; font-weight: 800; }
+  .counts { font-size: 13px; color:#5b6472; }
+  .counts b { color:#14213d; }
+  .counts .g { color:#16a34a; font-weight:700; }
+  .bar { height:8px; border-radius:99px; background:#e4e7ec; margin-top:8px; overflow:hidden; }
+  .bar > div { height:100%; background:#16a34a; width:0%; transition:width .25s; }
+  .search { width:100%; margin:12px 0 8px; padding:11px 12px; border-radius:10px; border:1px solid #d3d8e0; background:#fff; color:#14213d; font-size:16px; }
+  .chips { display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap; align-items:center; }
+  .chip { padding:7px 13px; border-radius:999px; border:1px solid #d3d8e0; background:#fff; color:#14213d; font-size:13px; cursor:pointer; }
+  .chip.on { background:#14213d; color:#fff; border-color:#14213d; }
+  .chip.mode { margin-left:auto; border-color:#14213d; font-weight:600; }
+  .chip.mode.on { background:#b91c1c; border-color:#b91c1c; color:#fff; }
+  .selbar { display:none; gap:6px; margin-bottom:8px; flex-wrap:wrap; }
+  .selbar.show { display:flex; }
+  .sbtn { padding:8px 12px; border-radius:9px; border:1px solid #d3d8e0; background:#fff; font-size:13px; cursor:pointer; }
+  .sbtn.danger { background:#b91c1c; color:#fff; border-color:#b91c1c; font-weight:700; }
+  .list { border:1px solid #e0e4ea; border-radius:12px; overflow:hidden; background:#fff; }
+  .rowwrap { position:relative; border-bottom:1px solid #eceff3; overflow:hidden; }
+  .rowwrap:last-child { border-bottom:none; }
+  .delbg { position:absolute; top:0; right:0; bottom:0; width:110px; background:#dc2626; color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px; }
+  .row { position:relative; display:flex; align-items:center; gap:8px; padding:10px; background:#fff; transition:transform .18s ease; touch-action: pan-y; }
+  .row.invited { background:#dcf2e3; }
+  .row.sel { background:#fde8e8; }
+  .nm { flex:1; font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .check { width:24px; height:24px; border-radius:7px; border:2px solid #b91c1c; display:none; align-items:center; justify-content:center; color:#fff; font-size:15px; flex:none; }
+  body.selecting .check { display:flex; }
+  .row.sel .check { background:#b91c1c; }
+  .btn { border:1px solid #cfd6df; background:#f1f4f8; color:#14213d; border-radius:8px; padding:7px 10px; font-size:12px; cursor:pointer; flex:none; }
+  .row.invited .btn { background:transparent; }
+  .btn.inv-on { background:#16a34a; color:#fff; border-color:#16a34a; font-weight:700; }
+  body.selecting .btn { display:none; }
+  .empty { padding:18px; text-align:center; color:#5b6472; font-size:14px; }
+  .delbox { margin-top:12px; }
+  .delhead { font-size:13px; color:#5b6472; }
+  .delrow { display:flex; align-items:center; gap:8px; padding:8px 10px; border:1px solid #e0e4ea; border-radius:10px; margin-top:6px; background:#eef1f5; }
+  .delrow .nm { color:#5b6472; text-decoration: line-through; }
+  .hint { font-size:12px; color:#8a93a3; margin-top:8px; }
+  .addrow { display:flex; gap:6px; margin-top:12px; }
+  .addrow input { flex:1; padding:10px 12px; border-radius:10px; border:1px solid #d3d8e0; font-size:15px; }
+  .addrow button { padding:10px 14px; border-radius:10px; border:none; background:#14213d; color:#fff; font-size:14px; cursor:pointer; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div class="title">Shadi Invitation List</div>
+    <div class="counts" id="counts"></div>
+  </div>
+  <div class="bar"><div id="barfill"></div></div>
+  <input class="search" id="q" type="text" placeholder="Naam dhundein...">
+  <div class="chips">
+    <button class="chip on" data-f="all">Sab</button>
+    <button class="chip" data-f="invited">Green</button>
+    <button class="chip" data-f="rest">Baqi</button>
+    <button class="chip mode" id="modeBtn">Select</button>
+  </div>
+  <div class="selbar" id="selbar">
+    <button class="sbtn" id="selAll">Sab visible select</button>
+    <button class="sbtn" id="selNone">Selection saaf</button>
+    <button class="sbtn danger" id="selDel">Delete selected (0)</button>
+  </div>
+  <div class="list" id="list"></div>
+  <div class="hint">Tip: kisi naam ko left swipe karein to delete ho jayega. Kai naam ek saath hatane hon to Select mode on karein.</div>
+  <div class="addrow">
+    <input id="newname" type="text" placeholder="Naya naam shamil karein...">
+    <button id="addBtn">Add</button>
+  </div>
+  <div class="delbox" id="delbox"></div>
+</div>
+<script>
+  var NAMES = ["A", "A Sudais", "Aamir BHU", "Aamir Booker", "Aamir Jani", "Aamir Khan", "Ab Malik Cf", "Abbu", "Abdul Amin", "Abdul Aziz", "Abdul Haleem", "Abdul Mateen Premier", "Abdul Rafay HNL", "Abdul Wahab BHAI", "Abdul Wahab CT Scan", "Abdul Wasy DI KHan", "Abdullah Dsm", "Abdullah Leapard", "Abdur RAHEEM", "Abdur Rehman", "Abdur Rehman store Keeper", "Abdus Samad Shah", "Abhu", "Abid Ali Khan", "Abid Sir", "Abrar Khan", "Abuzar Podri", "Abuzar Podriii", "Adil", "Adil V", "Adnan Dr Shoaib", "Adnan Khan", "Adnan Mr", "Adnan Mr On", "Afaq Premier", "Afid khan", "Afnan", "Afnan Khan Kuli Wol", "AfNaN khan MR", "Afnan MR", "Ahsan Chaudharay", "Ahsan Khan Cf", "Ahyar Platinum", "AI PROFESSOR", "Alam Zeb New Insaf", "Alamgir BHU", "Aleem", "Ali", "Ali Muhammad Cs", "Altaf Saffron", "Alyan", "Alyan MR", "Alyan On", "Amaad Uni..", "Aman", "Amazon", "Ambulance", "Ameer Perfumes", "Amin Trerzai", "Amir Iqbal Spirometry", "Amir Mr", "Amir Qureshi HOMS", "Anwar Khan", "Anwar M/S Dr Kaleem", "Aqib", "Aqib MR", "Aqib Mr Whatsapp", "Arif Comptr", "Asad", "Asad Cf", "Asad Police", "Asfand Yar", "Ashraf Sir", "Ashu Khan HNL", "Asif Bhai", "Asif Junior", "Asif Nawaz", "Asim Uni", "Asim Zong", "Atif", "Atif PL", "Atif Ustibian", "Atiq", "Aurangzeb", "Awais", "Awais Platinum", "Ayan", "Azeem Khan", "Azmat Toivair HNL", "Baba", "Bashir Pc", "Bsbjab", "Buyer", "Camera", "Canva Tool", "Car Danter", "Card Load Eng", "Card Outlets", "CardRecharge", "Cha", "Clinic", "Constable", "Cricket Shirts", "Crkt", "Danish", "Danish Dikhan", "Danish On", "Danish Stdnt", "Danishi", "Darwesh Crkt", "Dil Nawaz", "Doubtnut", "Dr A Baji", "DR Aamir", "Dr Ahmad Zeb Sawabi", "Dr Aqib ENT Karak", "Dr Fizza Rahman", "Dr Iftekhar KGN", "Dr Inam Medical", "Dr Javeed Sir", "Dr kaleem", "Dr Mohib Ullah", "Dr Naveed Parvez", "Dr Nawaz", "Dr Shafiq ZHQ Pharmasist", "Dr Shoiab", "Dr Siraj dentist", "Dr-Iftikhar Khattak", "Dr.Rahman Ullah KGN", "Dubai", "EDHI", "EroOj", "Fahad Sir", "Fahad TCS", "Faheem Mr", "Faheem On", "Faisal khan Ustb", "Faisal Uni", "Faisal V", "Faiz Guli", "Faiz Muhammad", "Faiza", "Faizan Civil School", "Faizan Highnoon", "Faizan Khan", "Faiziii", "Falak Naz", "Farhan", "farhan Rph Getz", "Farhana", "Farish", "Farish 2", "Farman Amazon", "Farman Ctk", "Farman Ullah Highnoon", "Farooq Shah", "Fawad Cf", "Fayaz Ali Dada", "Fiance 💝", "Fida", "Fida New", "Fire Brigade", "Flight Inquiry", "Furqan Dikon", "Furqanii", "Gul Sahr Shah Farheen", "Habib Islam IT HNL", "Habib Machanic", "Hafsa", "Hakeem Saloon", "Halim bhai", "Hamaaaaad", "Hamad Kuli Wol", "Hamid", "Hammad", "HAMMAD KHAN", "HAMZA KHAN", "Hanif", "Hanif G", "Hanif Mobile Valley", "Hanif Old", "Haroon Khan", "Hasan", "Haseen MCL", "HASIB SHAIKHAN", "Hassan Gull", "Hassan Khan", "Hassan Waleed", "Hassan ❤️‍🩹🥹", "Hayat Ullah", "HBL Bank", "Help Line", "Highnoon", "Hikmat", "Hotel", "Huzaifa Aliyan", "Huzaifa Khan", "Huzaifii", "I Don't Know", "Ibrahim", "Ibrar", "IDC.Bannu Point", "Ihsan Sale Manager", "Ihsan Sale Managerrr", "Ihsan Sir", "Ihtesham Dr Shahid Salam", "Ihtesham Sir Sir", "Ikram Clark", "Imam Hilton", "Imn", "Imran", "Imran Clrc", "Imran Dada", "Inam Cctv", "Inam Ptcl", "Irfad Lab", "Irfan Khan Mobile", "Irshad ali Shah Sir", "Israr Ahmad", "Israr Gul", "J", "Jahnzeb", "Jamshed Yar", "Javed Sir", "Jawad", "Jawad New", "Jezz", "Junaid Bhai Premium", "Junaid Sami Pharma", "Kaleem Ptcl", "Kaleem Ullah Khan", "Kashif", "Kashif Laptops", "Khairullah Sir", "Khalid sir", "Khalid Yar", "Khalil SIR", "Khalil Sir 2", "Khan Zala. Printers", "Khanduki lewaniye 💁‍♀️", "Khattak", "Khayam Clini", "Khurram Nabi Qasim", "Khuzaifa", "Kula", "laalii", "Laiq khan", "Lala", "Laraib", "Laraib Father", "License", "Lisaa", "Lori", "LoRii", "Lukki Pizza", "M Faris Khan", "M Imran Ramazan", "M Iqbal Waziristani", "M.Nouman", "M.Sadiq Sir", "Majeed Sehtcard Pharmacy KGN", "Malik Irfan HOS", "Malik Lab", "Malik Rahat Khan Adv", "Malik Shahzeb Khan", "Malik Yt", "Mama", "Mami", "Mansoor Zafar ASM", "Manzoor Sehat Card Pharma", "Mari Baji", "Mateen Laptop", "Mati", "Mazhar Ali", "Mazoor Pharmacy", "Mehmood", "Mehmood Photo", "Mehtab storekeeper", "Mine", "Mobi", "Mobshi", "MOHSIN KHAN", "Mr Zaka ullah Sehatcsrd Karak", "Mubasher", "Mubasher Mubasher", "Mubasher Saffron", "Mudasir Khan", "Mudasir MMartin Dow", "Mudasir Mobile Repair", "Mudasir New 1", "Mudasir On", "Mudasir Platinium FM", "Mudasir SM", "Mudasir Teacher", "Muhammad Ahmed", "Muhammad Ishfaq Uni", "Muhammad Umer", "Muhsain Dawar AGP", "Muhsin", "Muhsin Tor", "Muneeb", "Muneeb Khan", "Muneeeb Mector", "Musawar Awan USTB", "Mushahid", "Muslim", "Muslim Home", "Mustajab", "M💞 Zulqarnain", "Nabeeha Khan", "Nabiha khan Product Manager", "Nadir Gynea", "Naeem Sami Distributer Manager", "Naeem Sir", "Naeem Wholesale", "Naheed", "Naheed Exam", "Naheed Rahid Gul", "Naqeeb Lys", "Naqi Mehdi", "Naseem khan HNL", "Nasir", "Nasir Causon", "Nasir Dubai", "Nasir Khan", "Nasir khan 1", "Nasir On", "Nasir Panaflex", "Nasir Sir", "Naveed Booker", "Naveed Dawar", "NawabZada Farhan", "Nazaqat Uni", "Neeru", "Nekbaz", "Nemat Printing Press", "Niaz", "Nima Hoota", "Noor Ali Shah", "Noor Ali Shah GSK", "Odii", "Osama Khan", "Owais Kaizen", "Pay", "Pay 4", "Pay2", "Pay3", "PEHEL(Pakistan Emergency Helpline)", "Police", "QADEER DAWAR", "Qadir Khan BUM", "Qaisar Mama", "Qaiser Uni", "Qaseed", "Qasim", "Qasim C", "Qasim Khan", "Qasim M", "Qasim New", "Qasim New Ustb", "Qazi Shoaib Uni", "Rabi", "Rabia", "Rabia ایمان", "Rafi Ullah Master", "Rafia Baji", "Raham Lala", "Raheem HNL", "Railways", "raqyaz mamoo", "Rezwan DIK Highnoon", "Rfa", "Riaz Khan", "Rifaat Pc", "Rifat", "Riwayat", "Rizwan MR", "Rizwan MR On", "Rizwan Platinum", "Rohad Ullah", "Roidad HNL", "Rooman TCS", "Roshuna Trer", "RSH Mujahid", "Saad Ahmad Cf", "Sabit KGN Dr khalid Naseem", "Sadiq Hairdresser", "Sadullah MR", "Safi", "Safi Shah Bukhari", "Safina", "Safwan", "Saima Baji", "Sajad Sb", "Sajaullah", "Sajid", "Sajid Mob", "Sajid Qureshi Distr", "Saleem", "Saleem Nasir", "Saleem Village", "Salman", "Salman Branch Manager", "Salman Delivery Man", "Salman Dr Mesquat", "Salman Khan Cf", "Salman Kohat Highnoon", "Salman Micalson", "Salman Sami manager", "Salman Zia DIKhan", "Sameer Bakht Agency", "Samina Anti", "Sana Ullah Hilton", "Sana Ullah Texi", "Sanaullah", "Sanaullah Hilton", "Sani", "Sano Bhai", "Sanoo Bro", "Saqib Sami Pharma manger", "Saqlain", "Saw Uni", "Serene Distribution Bannu", "Shadman Khan Ashtvin", "Shafid Tailor", "SHAFQT PREMIER", "Shah Fahad", "Shah Faisal USTB", "Shah Riaz khan", "Shahan Lab", "Shaheer Khan", "Shahid Anwar", "Shahid Noor SFA", "Shaitan😈", "Shakeel Patient", "Shakeel Wazir", "Shakil Pharmeo", "Shamroz CF", "Shams Cf", "SHAREEF", "Shareef On", "Shayan", "Shazaib Iqra School", "Shazib", "shero bhai", "Shoaib Ferozsons", "Shoiab", "Shoiab Delivery Man", "Sid Baji", "Sir Atiq", "Sir Rahmat Bakht Dist", "Sir Shaikh Zaid", "Sir Shoukat", "Sis", "Siss", "Sisssss", "Siyan", "Sm", "Sm Whatsapp", "Sohail Bakht Saleman", "Sohail Cf", "Sohail Lab", "Speena Appa", "Store Keeper Qureshi", "Sudais Gf", "Sudais khan", "Sufyan", "Sulaiman", "Suleman Imtiaz Istoz", "Supply 2", "Supply Exam", "Tahir Gomal Uni", "Tahir Khan", "Tahir Nasir", "TAIF KHAN HNL", "Talha Ahmed", "Tayyab Taib Saddar", "Tcs Bannu", "Teh Baji", "Teh Baji New", "Tehsina Baji", "Telenor Helpline", "Telonor", "Tousif", "Ufone Help", "Ulfat Baji", "Ulfat Uni", "Umar Nawaz Supervisor Premier", "Usama Sec A", "Usman X-ray", "Voice Mail", "Wahab Khan", "Wahab Sir (PF)", "Wahab پلاٹینم", "Wahaj Afnan", "Waheed Khan", "Waheed Sample", "Wajahat", "Waleed", "Waleed Cf", "Waleed Khan", "Waleed Store", "waqar Ali Di khan", "Waqar BHU", "Waqar Cr Section B", "waqar Khan uni", "Waqar Mirakhel", "Waqar MIS Department", "Waqariii", "Waqas Mr", "Waqif Getz", "Waqif MR", "Waqii", "Waseem Khan", "WASIF.", "Wasim Highnoon", "Yaqoob Sir", "Yaseen", "Yasir 2", "Yasir ASM", "Yasir Mudasir", "Yosouf Wahab", "Yousaf Clinc", "Yousaf Wahab", "Yt Videos", "Zabih New", "Zabih Ullah Khan", "Zafar MR", "Zafran Abbot", "Zahid", "Zahid Durani", "Zahid Khan ASM", "Zahid MCL", "Zahid Rahman MCL", "Zahid Store", "Zaid Fb", "Zain Fb", "Zainab HR Highnoon", "Zainiiiiiiiii", "Zakaullah Accountant", "Zakir Marwat Symbidow", "Zakir Sir", "Zakirya", "Zarin Taj", "Zarkesh", "Zarkesh Uni", "Zarkeshii", "Zarman Khan", "Zarman MR", "Zarorat", "ZEESHAN", "Zeeshi Tools", "Zeshan Khan UNi", "Zeshan Uni On", "Zia uddin Sale Manager", "Zia Ullah Ptcl", "Ziyad", "ZohaiB DIG Office", "Zohor", "Zong", "ZOYA", "Zoya (W/0 Dr Yaseen)", "Zoya Collection", "Zubda Ghori", "Zulqarnain", "اسد ابن گل نواز", "🌺 Nining 🌺", "🕊️"];
+  var KEY = "shadi_invitation_list_v1";
+  var state = { invited:{}, deleted:[], added:[], filter:"all", q:"" };
+  try { var raw = localStorage.getItem(KEY); if (raw) { var p = JSON.parse(raw); if (p && p.invited) state = p; } } catch(e){}
+  if (!state.added) state.added = [];
+  var ALL = NAMES.concat(state.added.filter(function(n){ return NAMES.indexOf(n) === -1; }));
+  var delSet = {}; state.deleted.forEach(function(n){ delSet[n] = true; });
+  var selecting = false, selected = {};
+
+  var listEl = document.getElementById('list'), countsEl = document.getElementById('counts'),
+      qEl = document.getElementById('q'), barEl = document.getElementById('barfill');
+  qEl.value = state.q || "";
+
+  function save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){} }
+  function visible(){
+    var q = (state.q || "").toLowerCase();
+    return ALL.filter(function(n){
+      if (delSet[n]) return false;
+      if (state.filter === "invited" && !state.invited[n]) return false;
+      if (state.filter === "rest" && state.invited[n]) return false;
+      if (q && n.toLowerCase().indexOf(q) === -1) return false;
+      return true;
+    });
+  }
+  function selCount(){ return Object.keys(selected).length; }
+  function render(){
+    var vis = visible();
+    var invCount = ALL.filter(function(n){ return !delSet[n] && state.invited[n]; }).length;
+    var total = ALL.length - state.deleted.length;
+    countsEl.innerHTML = 'Kul: <b>' + total + '</b> &nbsp;•&nbsp; <span class="g">Invite: ' + invCount + '</span> &nbsp;•&nbsp; Baqi: <b>' + (total - invCount) + '</b>';
+    barEl.style.width = total ? Math.round(invCount * 100 / total) + '%' : '0%';
+    document.getElementById('selDel').textContent = 'Delete selected (' + selCount() + ')';
+    listEl.innerHTML = "";
+    if (!vis.length){
+      var e = document.createElement('div'); e.className = 'empty'; e.textContent = 'Koi naam nahi mila.';
+      listEl.appendChild(e);
+    }
+    vis.forEach(function(n){
+      var wrap = document.createElement('div'); wrap.className = 'rowwrap';
+      var bg = document.createElement('div'); bg.className = 'delbg'; bg.textContent = 'Delete';
+      var row = document.createElement('div');
+      row.className = 'row' + (state.invited[n] ? ' invited' : '') + (selected[n] ? ' sel' : '');
+      var chk = document.createElement('div'); chk.className = 'check'; chk.textContent = selected[n] ? '✓' : '';
+      var nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = n;
+      row.appendChild(chk); row.appendChild(nm);
+      if (!selecting){
+        var bInv = document.createElement('button');
+        bInv.className = 'btn' + (state.invited[n] ? ' inv-on' : '');
+        bInv.textContent = state.invited[n] ? '✓ Invited' : 'Invite';
+        bInv.addEventListener('click', function(ev){
+          ev.stopPropagation();
+          if (state.invited[n]) { delete state.invited[n]; } else { state.invited[n] = true; }
+          save(); render();
+        });
+        var bDel = document.createElement('button');
+        bDel.className = 'btn'; bDel.textContent = '✕ Delete';
+        bDel.addEventListener('click', function(ev){ ev.stopPropagation(); doDelete(n); });
+        row.appendChild(bInv); row.appendChild(bDel);
+      }
+      row.addEventListener('click', function(){
+        if (!selecting) return;
+        if (selected[n]) { delete selected[n]; } else { selected[n] = true; }
+        render();
+      });
+      attachSwipe(row, n);
+      wrap.appendChild(bg); wrap.appendChild(row);
+      listEl.appendChild(wrap);
+    });
+    var db = document.getElementById('delbox');
+    db.innerHTML = "";
+    if (state.deleted.length){
+      var h = document.createElement('div'); h.className = 'delhead';
+      h.textContent = 'Delete kiye gaye naam (' + state.deleted.length + ') — wapas lane ke liye Restore dabayein';
+      db.appendChild(h);
+      state.deleted.slice().reverse().forEach(function(n){
+        var r = document.createElement('div'); r.className = 'delrow';
+        var nm2 = document.createElement('div'); nm2.className = 'nm'; nm2.textContent = n;
+        var bR = document.createElement('button'); bR.className = 'btn'; bR.textContent = 'Restore';
+        bR.addEventListener('click', function(){
+          state.deleted = state.deleted.filter(function(x){ return x !== n; });
+          delete delSet[n]; save(); render();
+        });
+        r.appendChild(nm2); r.appendChild(bR); db.appendChild(r);
+      });
+    }
+  }
+  function doDelete(n){
+    if (!delSet[n]) { state.deleted.push(n); delSet[n] = true; }
+    delete state.invited[n]; delete selected[n];
+    save(); render();
+  }
+  function attachSwipe(row, n){
+    var sx = 0, dx = 0, dragging = false;
+    row.addEventListener('touchstart', function(e){ sx = e.touches[0].clientX; dx = 0; dragging = true; row.style.transition = 'none'; }, {passive:true});
+    row.addEventListener('touchmove', function(e){
+      if (!dragging) return;
+      dx = e.touches[0].clientX - sx;
+      if (dx < 0) row.style.transform = 'translateX(' + Math.max(dx, -120) + 'px)';
+    }, {passive:true});
+    row.addEventListener('touchend', function(){
+      if (!dragging) return; dragging = false;
+      row.style.transition = 'transform .18s ease';
+      if (dx < -70) { row.style.transform = 'translateX(-110%)'; setTimeout(function(){ doDelete(n); }, 160); }
+      else row.style.transform = '';
+    });
+  }
+  qEl.addEventListener('input', function(){ state.q = qEl.value; save(); render(); });
+  document.querySelectorAll('.chip[data-f]').forEach(function(c){
+    c.addEventListener('click', function(){
+      state.filter = c.getAttribute('data-f');
+      document.querySelectorAll('.chip[data-f]').forEach(function(x){ x.classList.remove('on'); });
+      c.classList.add('on'); save(); render();
+    });
+  });
+  var modeBtn = document.getElementById('modeBtn'), selbar = document.getElementById('selbar');
+  modeBtn.addEventListener('click', function(){
+    selecting = !selecting; selected = {};
+    document.body.classList.toggle('selecting', selecting);
+    modeBtn.classList.toggle('on', selecting);
+    modeBtn.textContent = selecting ? 'Select OFF' : 'Select';
+    selbar.classList.toggle('show', selecting);
+    render();
+  });
+  document.getElementById('selAll').addEventListener('click', function(){
+    visible().forEach(function(n){ selected[n] = true; }); render();
+  });
+  document.getElementById('selNone').addEventListener('click', function(){ selected = {}; render(); });
+  document.getElementById('selDel').addEventListener('click', function(){
+    var names = Object.keys(selected);
+    if (!names.length) return;
+    names.forEach(function(n){ if (!delSet[n]) { state.deleted.push(n); delSet[n] = true; } delete state.invited[n]; });
+    selected = {}; save(); render();
+  });
+  document.getElementById('addBtn').addEventListener('click', function(){
+    var inp = document.getElementById('newname'), v = inp.value.trim();
+    if (!v) return;
+    if (ALL.indexOf(v) === -1) { state.added.push(v); ALL.push(v); }
+    if (delSet[v]) { state.deleted = state.deleted.filter(function(x){ return x !== v; }); delete delSet[v]; }
+    inp.value = ""; save(); render();
+  });
+  render();
+</script>
+</body>
+</html>
